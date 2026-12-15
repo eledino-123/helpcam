@@ -1,6 +1,5 @@
-// Motivsuche („Finde dein Foto“):
-// 1) KI-Scout (Claude), wenn ein Anthropic-API-Key hinterlegt ist
-// 2) sonst der eingebaute App-Scout: Objekterkennung (MediaPipe, offline) + Bild-Analyse
+// Motivsuche („Finde dein Foto“) – komplett auf dem Gerät, kostenlos und offline:
+// Objekterkennung (MediaPipe EfficientDet-Lite0) + eigene Bild-Analyse (Details, Drittel-Regel, nichts anschneiden)
 // Ergebnis: { box: {x,y,w,h} (0–1, relativ zum Sucher, gleiches Seitenverhältnis), label, tip, source }
 
 /* ---------- Objekterkennung (lazy, offline) ---------- */
@@ -192,52 +191,4 @@ async function appScout(src) {
   return { box, label, tip: lightTip(A, box, dets), source: 'app' };
 }
 
-/* ---------- KI-Scout (Claude) ---------- */
-let sdk = null;
-const SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['x', 'y', 'w', 'h', 'label', 'tip'],
-  properties: { x: { type: 'integer' }, y: { type: 'integer' }, w: { type: 'integer' }, h: { type: 'integer' }, label: { type: 'string' }, tip: { type: 'string' } },
-};
-async function aiScout(apiKey, src, aspect) {
-  if (!sdk) sdk = (await import('../vendor/anthropic-sdk.js')).default;
-  const client = new sdk({ apiKey, dangerouslyAllowBrowser: true, timeout: 20000, maxRetries: 0 });
-  // Bild so klein, dass Claude es nicht umrechnet → Pixel-Koordinaten passen direkt
-  const long = 1000, k = long / Math.max(src.width, src.height);
-  const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
-  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-  const data = c.toDataURL('image/jpeg', 0.82).split(',')[1];
-  const res = await client.beta.messages.create({
-    model: 'claude-opus-5-5',
-    max_tokens: 2000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-    system: 'Du bist ein Foto-Assistent in einer Kamera-App. Du bekommst das aktuelle Sucherbild. Finde darin den schönsten Bildausschnitt für ein Foto, ' +
-      'so wie ein guter Fotograf ihn wählen würde: klares Hauptmotiv, Drittel-Regel, gerade Linien, nichts Wichtiges angeschnitten, keine störenden Ränder. ' +
-      `Der Ausschnitt muss genau das Seitenverhältnis Breite:Höhe = ${aspect.toFixed(4)} haben und zwischen 40 % und 85 % der Bildhöhe groß sein. ` +
-      'Gib x, y (linke obere Ecke), w und h in Pixeln dieses Bildes an. ' +
-      '"label": das Motiv in 2–4 Wörtern auf Deutsch, klein geschrieben (z. B. "glasfassade mit palme"). ' +
-      '"tip": ein kurzer Profi-Tipp auf Deutsch zu Licht oder Haltung, höchstens 8 Wörter, klein geschrieben (z. B. "schönes licht, nutze die goldene stunde").',
-    messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } },
-      { type: 'text', text: `Bildgröße: ${c.width} × ${c.height} Pixel. Finde meinen besten Ausschnitt.` },
-    ] }],
-  });
-  if (res.stop_reason === 'refusal') throw new Error('refusal');
-  const j = JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
-  return { box: fitBox({ x: j.x / c.width, y: j.y / c.height, w: j.w / c.width, h: j.h / c.height }), label: j.label, tip: j.tip, source: 'ki' };
-}
-/** Auf Sucher-Seitenverhältnis bringen (Box ist relativ, also w = h) und ins Bild schieben */
-function fitBox(b) {
-  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-  const s = Math.min(0.9, Math.max(0.35, Math.sqrt(Math.max(0.01, b.w * b.h))));
-  return { x: Math.min(1 - s, Math.max(0, cx - s / 2)), y: Math.min(1 - s, Math.max(0, cy - s / 2)), w: s, h: s };
-}
-
-export async function findShot(src, { apiKey, aspect }) {
-  if (apiKey) {
-    try { return await aiScout(apiKey, src, aspect); }
-    catch (e) { console.warn('KI-Scout nicht erreichbar, App-Scout übernimmt', e); const r = await appScout(src); r.aiFailed = true; return r; }
-  }
-  return appScout(src);
-}
+export function findShot(src) { return appScout(src); }

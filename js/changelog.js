@@ -6,6 +6,15 @@
 
 export const CHANGELOG = [
   {
+    version: 3,
+    date: '2026-12-15',
+    title: 'Komplett kostenlos',
+    items: [
+      ['sparkle', '100 % gratis', 'Die Motivsuche läuft jetzt nur noch direkt auf deinem Handy – ohne Key, ohne Kosten, ohne Konto.'],
+      ['ai', 'Privat & offline', 'Kein Bild verlässt dein Gerät. HelpCam funktioniert auch ohne Internet.'],
+    ],
+  },
+  {
     version: 2,
     date: '2026-12-15',
     title: 'Wasserwaage & schärfere Fotos',
@@ -13,7 +22,6 @@ export const CHANGELOG = [
       ['level', 'Wasserwaage repariert', 'Sie nutzt jetzt direkt den Bewegungssensor: ruhig, genau und mit kurzem Tippen, wenn das Handy gerade ist. Am iPhone fragt sie beim ersten Tippen nach „Bewegung & Ausrichtung“ – bitte erlauben.'],
       ['level', 'Libelle für oben & unten', 'Fotografierst du nach oben in den Himmel oder von oben aufs Essen, erscheint ein Kreis mit Punkt. Gelb = perfekt.'],
       ['camera', 'Höchste Auflösung', 'HelpCam holt sich die höchste Auflösung, die dein Handy im Browser hergibt, und nutzt beim Reinzoomen – wo möglich – den echten Kamera-Zoom statt eines Ausschnitts. Unter Einstellungen siehst du die Auflösung.'],
-      ['ai', 'KI schon eingebaut', 'Die Motivsuche mit Claude kann jetzt direkt eingebaut sein – ganz ohne Key eintippen.'],
     ],
   },
   {
@@ -35,6 +43,6 @@ export const WELCOME = {
     ['sparkle', 'Tippe auf ✦', 'HelpCam scannt die Szene und findet den besten Bildausschnitt für dich.'],
     ['move', 'Folge den Hinweisen', 'Bewege das Handy, bis der gelbe Rahmen in der Mitte ist – den Rest macht die App.'],
     ['level', 'Immer gerade', 'Die Linie in der Mitte zeigt dir, ob das Handy waagrecht ist. Gelb = perfekt.'],
-    ['ai', 'Noch schlauer mit KI', 'Unter Einstellungen kannst du einen Claude-Key eintragen – dann erkennt die KI dein Motiv.'],
+    ['ai', 'Kostenlos & privat', 'Alles läuft direkt auf deinem Handy – ohne Konto, ohne Kosten, auch offline.'],
   ],
 };

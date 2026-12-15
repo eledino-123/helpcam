@@ -9,7 +9,7 @@ Kamera-App als Web-App (PWA), die dein bestes Foto findet: Tippe auf ✦, halte 
 - **Wasserwaage** in der Mitte (gelb, wenn gerade), **Raster**, **Seitenverhältnis** 3:4, 4:5, 1:1, 9:16, **Zoom** 0,5× (wenn verfügbar), 1×, 2×, 5× und Zwei-Finger-Zoom, Front-/Rückkamera, Blitz (wo der Browser es kann).
 - **Editor**: 10 Looks, Anpassen (Belichtung, Kontrast, Sättigung, Wärme, Lichter, Schatten), Effekte (Vignette, Körnung, Glühen, Lichtleck), Rahmen (Weiß, Breit, Polaroid, Schwarz), Rückgängig/Wiederholen.
 - **Galerie**: Fotos bleiben nur auf dem Gerät. Pro Foto „Was ich sehe / was ich aufnehme“, Teilen, Instagram, in Fotos sichern, nochmal bearbeiten.
-- **KI-Motivsuche (optional)**: Mit einem Anthropic-API-Key unter *Einstellungen* erkennt Claude das Motiv und wählt den Ausschnitt. Ohne Key läuft alles offline mit der eingebauten Objekterkennung.
+- **Komplett kostenlos & offline**: Die Motivsuche läuft auf dem Handy (MediaPipe-Objekterkennung + eigene Bildanalyse). Kein Konto, kein Key, kein Bild verlässt das Gerät.
 - **Was ist neu** nach jedem Update, Offline-Betrieb, automatische Updates.
 
 ## Technik

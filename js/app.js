@@ -2,7 +2,6 @@
 import { findShot, warmUp } from './scout.js';
 import { Tracker } from './tracker.js';
 import { LOOKS, ADJUST, EFFECTS, FRAMES, defaultEdit, isChanged, render } from './editor.js';
-import { BUILTIN_KEY } from './config.js';
 import { putPhoto, getPhoto, delPhoto, listPhotos, clearPhotos } from './store.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -14,7 +13,7 @@ const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform 
 
 /* ================= Einstellungen ================= */
 const SKEY = 'helpcam.settings.v1';
-const DEFAULTS = { ratio: '3:4', grid: true, level: true, haptics: true, apiKey: '', autoShoot: false, accent: '#ffd60a', facing: 'environment' };
+const DEFAULTS = { ratio: '3:4', grid: true, level: true, haptics: true, autoShoot: false, accent: '#ffd60a', facing: 'environment' };
 const settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY) || '{}') };
 function setSetting(k, v) { settings[k] = v; localStorage.setItem(SKEY, JSON.stringify(settings)); }
 const RATIOS = { '3:4': 3 / 4, '4:5': 4 / 5, '1:1': 1, '9:16': 9 / 16 };
@@ -395,7 +394,7 @@ async function startScan() {
     if (n === 2) {
       snap = grab(720);
       cam.scan.snap = snap;
-      findShot(snap, { apiKey: settings.apiKey.trim() || BUILTIN_KEY, aspect: snap.width / snap.height })
+      findShot(snap)
         .then((r) => { result = r; }, (e) => { failed = e; });
     }
     haptic();
@@ -405,7 +404,6 @@ async function startScan() {
   while (!result && !failed && alive()) { await sleep(100); if (Date.now() - t0 > 25000) { failed = new Error('timeout'); } }
   if (!alive()) return;
   if (!result) { cancelScan(); return toast('Kein Motiv gefunden – versuch’s nochmal'); }
-  if (result.aiFailed) toast('KI nicht erreichbar – eingebaute Suche genutzt');
   cam.scan.result = result;
   // Szene für „Was ich sehe“ merken
   snap.toBlob((b) => { cam.lastScene = { blob: b, box: result.box, label: result.label, tip: result.tip, source: result.source }; }, 'image/jpeg', 0.85);
@@ -613,7 +611,7 @@ async function viewPhoto(id) {
   let su = null; if (p.scene) { su = URL.createObjectURL(p.scene); urls.push(su); }
   const b = p.box;
   view.innerHTML = `<div class="photo">
-    <div class="ptop"><a class="ibtn pressable" href="#/galerie" aria-label="Zurück">${I.back}</a><h1>${fmtDate(p.date)}${p.source === 'ki' ? ' <small>· KI</small>' : ''}</h1>
+    <div class="ptop"><a class="ibtn pressable" href="#/galerie" aria-label="Zurück">${I.back}</a><h1>${fmtDate(p.date)}</h1>
       <button class="ibtn pressable" data-dl aria-label="In Fotos sichern">${I.save}</button><button class="ibtn pressable" data-rm aria-label="Löschen">${I.trash}</button></div>
     <div class="pager">
       ${su ? `<div class="pg"><div class="frame"><img src="${su}" alt="Was ich sehe"><span class="see">Was ich sehe</span>
@@ -681,9 +679,7 @@ async function viewSettings() {
 
     <div class="group"><h3>Motivsuche</h3><div class="card">
       ${row(I.auto, 'Automatisch auslösen', 'Sobald das Bild eingerahmt ist, macht HelpCam das Foto', sw('autoShoot'))}
-      ${row(I.ai, 'KI-Motivsuche (Claude)', settings.apiKey ? '<span style="color:var(--ok)">● aktiv</span> – mit deinem eigenen Key' : BUILTIN_KEY ? '<span style="color:var(--ok)">● aktiv</span> – schon eingebaut, nichts zu tun' : 'Optional – ohne Key sucht die eingebaute App-Suche', '')}
-      <input class="field" type="password" autocomplete="off" placeholder="${BUILTIN_KEY ? 'Eigener Key (optional, sonst eingebauter)' : 'Anthropic-API-Key (sk-ant-…)'}" value="${esc(settings.apiKey)}" data-key>
-    </div><div class="foot">Mit KI wird beim Scannen ein kleines Bild an Claude geschickt. Ohne KI läuft alles offline auf dem Gerät.</div></div>
+    </div><div class="foot">Die Motivsuche läuft komplett auf deinem Handy – kostenlos, offline, kein Bild verlässt das Gerät.</div></div>
 
     <div class="group"><h3>Allgemein</h3><div class="card">
       ${row(I.haptic, 'Haptisches Feedback', 'Leichtes Tippen beim Bedienen (iPhone ab iOS 18)', sw('haptics'))}
@@ -701,7 +697,6 @@ async function viewSettings() {
   const p = $('.page');
   p.onchange = (e) => {
     const s = e.target.closest('[data-sw]'); if (s) { haptic(); setSetting(s.dataset.sw, s.checked); return; }
-    if (e.target.matches('[data-key]')) { setSetting('apiKey', e.target.value.trim()); toast(settings.apiKey ? 'KI-Motivsuche aktiv' : 'KI-Key entfernt'); viewSettings(); }
   };
   p.onclick = async (e) => {
     const b = e.target.closest('button'); if (!b) return;
