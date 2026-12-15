@@ -1,0 +1,18 @@
+{
+  "name": "HelpCam – dein bestes Foto",
+  "short_name": "HelpCam",
+  "description": "Kamera, die dein bestes Foto findet und dir zeigt, wie du das Handy halten musst",
+  "lang": "de-AT",
+  "start_url": "./#/kamera",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
