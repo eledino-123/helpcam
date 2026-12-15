@@ -521,8 +521,10 @@ const blobImg = (b) => new Promise((res, rej) => { const i = new Image(); i.onlo
 async function openEditor(photo, fresh) {
   const img = await blobImg(photo.orig);
   let e = structuredClone(photo.edit || defaultEdit());
+  e.fx = { ...defaultEdit().fx, ...e.fx }; // ältere Fotos: neue Effekte ergänzen
+  const info = { date: photo.date };
   const hist = [structuredClone(e)]; let hi = 0;
-  let tab = 'looks';
+  let tab = LOOKS.find((l) => l.id === e.look)?.retro ? 'retro' : 'looks';
   const root = document.createElement('div'); root.className = 'ed';
   root.innerHTML = `<div class="ed-img"><canvas></canvas><span class="badge">HELPCAM</span></div>
     <div class="tabs"></div><div class="ed-panel"></div>
@@ -538,20 +540,20 @@ async function openEditor(photo, fresh) {
   // Vorschau in Bildschirmgröße
   const pv = document.createElement('canvas'); { const k = Math.min(1, 1400 / Math.max(img.width, img.height)); pv.width = Math.round(img.width * k); pv.height = Math.round(img.height * k); pv.getContext('2d').drawImage(img, 0, 0, pv.width, pv.height); }
   let raf = 0;
-  const redraw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; render(pv, e, cv); }); };
+  const redraw = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; render(pv, e, cv, 0, info); }); };
   const commit = () => { hist.length = hi + 1; hist.push(structuredClone(e)); hi++; btns(); };
   const btns = () => { $('[data-undo]', root).disabled = hi === 0; $('[data-redo]', root).disabled = hi >= hist.length - 1; tabs(); };
   const tabs = () => {
-    $('.tabs', root).innerHTML = [['looks', 'Looks', 'look'], ['adj', 'Anpassen', 'adj'], ['fx', 'Effekte', 'fx'], ['frame', 'Rahmen', 'frame']]
-      .map(([id, n, part]) => `<button class="${tab === id ? 'on' : ''} ${isChanged(e, part) && id !== 'looks' ? 'dot' : ''}" data-tab="${id}">${n}</button>`).join('');
+    $('.tabs', root).innerHTML = [['looks', 'Looks', 'look'], ['retro', 'Retro', 'retro'], ['adj', 'Anpassen', 'adj'], ['fx', 'Effekte', 'fx'], ['frame', 'Rahmen', 'frame']]
+      .map(([id, n, part]) => `<button class="${tab === id ? 'on' : ''} ${isChanged(e, part) && id !== 'looks' && id !== 'retro' ? 'dot' : ''}" data-tab="${id}">${n}</button>`).join('');
   };
   // Kleine Vorschauen für die Looks
   const mini = document.createElement('canvas'); { const k = 160 / Math.max(img.width, img.height); mini.width = Math.round(img.width * k); mini.height = Math.round(img.height * k); mini.getContext('2d').drawImage(img, 0, 0, mini.width, mini.height); }
   const panel = () => {
     const p = $('.ed-panel', root);
-    if (tab === 'looks') {
-      p.innerHTML = `<div class="looks">${LOOKS.map((l) => `<button class="look ${e.look === l.id ? 'on' : ''}" data-look="${l.id}"><canvas></canvas><span>${l.name}</span></button>`).join('')}</div>`;
-      $$('.look', p).forEach((b) => render(mini, { ...defaultEdit(), look: b.dataset.look }, $('canvas', b)));
+    if (tab === 'looks' || tab === 'retro') {
+      p.innerHTML = `<div class="looks">${LOOKS.filter((l) => !!l.retro === (tab === 'retro')).map((l) => `<button class="look ${e.look === l.id ? 'on' : ''}" data-look="${l.id}"><canvas></canvas><span>${l.name}</span></button>`).join('')}</div>`;
+      $$('.look', p).forEach((b) => render(mini, { ...defaultEdit(), look: b.dataset.look }, $('canvas', b), 0, info));
       $('.look.on', p)?.scrollIntoView({ inline: 'center', block: 'nearest' });
     } else if (tab === 'frame') {
       p.innerHTML = `<div class="looks">${FRAMES.map(([id, n]) => `<button class="look ${e.frame === id ? 'on' : ''}" data-frame="${id}"><canvas></canvas><span>${n}</span></button>`).join('')}</div>`;
@@ -577,7 +579,7 @@ async function openEditor(photo, fresh) {
     if (b.dataset.save != null) {
       haptic(); b.disabled = true; b.innerHTML = `<svg class="spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></svg>Sichern`;
       await sleep(30);
-      const out = render(img, e, document.createElement('canvas'));
+      const out = render(img, e, document.createElement('canvas'), 0, info);
       photo.final = await new Promise((r) => out.toBlob(r, 'image/jpeg', 0.92));
       photo.edit = e; photo.w = out.width; photo.h = out.height;
       await putPhoto(photo);

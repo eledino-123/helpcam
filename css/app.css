@@ -122,7 +122,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .ed-img canvas { max-width: 100%; max-height: 100%; border-radius: 4px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
 .ed-img .badge { position: absolute; top: calc(var(--sat) + 22px); left: 28px; font-size: .62rem; font-weight: 700; padding: 2px 6px; border: 1px solid rgba(255,255,255,.6); border-radius: 4px; background: rgba(0,0,0,.4); }
 .tabs { display: flex; justify-content: center; gap: 4px; margin: 6px auto 10px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.06); width: max-content; }
-.tabs button { position: relative; padding: 6px 12px; border-radius: 9px; font-size: .8rem; font-weight: 600; color: var(--muted); }
+.tabs button { position: relative; padding: 6px 10px; border-radius: 9px; font-size: .8rem; font-weight: 600; color: var(--muted); }
 .tabs button.on { background: rgba(255,255,255,.14); color: #fff; }
 .tabs button.dot::after { content: ""; position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
 .ed-panel { height: 128px; }

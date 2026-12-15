@@ -6,6 +6,16 @@
 
 export const CHANGELOG = [
   {
+    version: 4,
+    date: '2026-12-15',
+    title: 'Retro-Looks',
+    items: [
+      ['edit', 'Neuer Tab „Retro“', 'Im Editor gibt es jetzt 9 Retro-Looks mit eigenem Vibe: iPhone 3G, Digicam 05, Einweg 98, VHS, Polaroid 70, Kodak Gold, Lomo, S/W 1960 und Pixel 98.'],
+      ['camera', 'Wie damals', 'Echt alte Optik: weiche Auflösung wie ein 2-Megapixel-Handy, Farbrauschen, ausgebrannte Lichter, VHS-Streifen, Filmkorn und Lichtlecks.'],
+      ['star', 'Datum-Stempel', 'Der orange Datum-Stempel wie bei Einwegkameras – bei manchen Retro-Looks schon dabei, unter Effekte für jedes Foto.'],
+    ],
+  },
+  {
     version: 3,
     date: '2026-12-15',
     title: 'Komplett kostenlos',
