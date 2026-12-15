@@ -2,6 +2,7 @@
 import { findShot, warmUp } from './scout.js';
 import { Tracker } from './tracker.js';
 import { LOOKS, ADJUST, EFFECTS, FRAMES, defaultEdit, isChanged, render } from './editor.js';
+import { BUILTIN_KEY } from './config.js';
 import { putPhoto, getPhoto, delPhoto, listPhotos, clearPhotos } from './store.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -101,12 +102,31 @@ async function startCamera() {
     return;
   }
   cam.track = cam.stream.getVideoTracks()[0];
+  // Höchste Auflösung, die die Kamera kann (4:3 wie die iPhone-Kamera)
+  try {
+    const caps = cam.track.getCapabilities?.() || {}, st = cam.track.getSettings?.() || {};
+    const maxW = Math.max(caps.width?.max || 0, caps.height?.max || 0), maxH = Math.min(caps.width?.max || 0, caps.height?.max || 0);
+    if (maxW && Math.max(st.width || 0, st.height || 0) < maxW) {
+      const h = Math.min(maxH, Math.round(maxW * 3 / 4));
+      await cam.track.applyConstraints({ width: { ideal: maxW }, height: { ideal: h } });
+    }
+  } catch { /* bleibt bei der Start-Auflösung */ }
+  saveCamInfo();
   // Ultraweitwinkel suchen (Labels gibt’s erst nach der Erlaubnis)
   try {
     cam.devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
     cam.ultraId = cam.devices.find((d) => /ultra/i.test(d.label))?.deviceId || null;
   } catch {}
   if (cam.video) { cam.video.srcObject = cam.stream; cam.video.play().catch(() => {}); }
+}
+function saveCamInfo() {
+  try {
+    const st = cam.track.getSettings?.() || {}, caps = cam.track.getCapabilities?.() || {};
+    const info = { w: Math.max(st.width || 0, st.height || 0), h: Math.min(st.width || 0, st.height || 0),
+      maxW: Math.max(caps.width?.max || 0, caps.height?.max || 0), maxH: Math.min(caps.width?.max || 0, caps.height?.max || 0),
+      zoom: caps.zoom ? [caps.zoom.min, caps.zoom.max] : null, label: cam.track.label || '' };
+    localStorage.setItem('helpcam.caminfo', JSON.stringify(info));
+  } catch {}
 }
 function stopCamera() {
   cam.stream?.getTracks().forEach((t) => t.stop());
@@ -147,39 +167,69 @@ function setView(z, ox = 0, oy = 0, animate = true) {
 const effZoom = () => (cam.lens === 'ultra' ? 0.5 : 1) * cam.view.z;
 
 /* ================= Wasserwaage ================= */
-function onOrient(e) {
-  if (e.beta == null) return;
-  const b = e.beta * Math.PI / 180, g = (e.gamma || 0) * Math.PI / 180;
-  // Schwerkraft im Geräte-System → Drehung um die Blickachse
-  const gx = Math.sin(g) * Math.cos(b), gy = -Math.sin(b);
-  if (Math.hypot(gx, gy) < 0.35) { tilt = { roll: 0, ok: false, flat: true }; } // flach gehalten: keine Aussage
-  else {
-    const roll = Math.atan2(gx, -gy) * 180 / Math.PI;
-    let o = (window.screen?.orientation?.angle ?? window.orientation ?? 0);
-    let dev = roll + o; dev = dev - Math.round(dev / 90) * 90;
-    tilt = { roll: dev, ok: Math.abs(dev) < 1.2, flat: false };
+// Schwerkraft direkt vom Beschleunigungssensor (stabil, kein „Gimbal-Lock“ bei senkrechtem Handy).
+// Android liefert die Richtung nach oben, iOS teils umgekehrt – für die Abweichung zur nächsten 90°-Lage egal.
+let grav = null, motionSeen = false, wasOk = false;
+function onGravity(x, y, z) {
+  if (x == null || y == null || z == null) return;
+  if (!grav) grav = { x, y, z };
+  const a = 0.2; // Glättung gegen Zittern
+  grav = { x: grav.x + (x - grav.x) * a, y: grav.y + (y - grav.y) * a, z: grav.z + (z - grav.z) * a };
+  const g = Math.hypot(grav.x, grav.y, grav.z) || 9.81;
+  const inPlane = Math.hypot(grav.x, grav.y) / g;
+  if (inPlane < 0.5) {
+    // Handy zeigt nach oben/unten (Himmel, Essen von oben): Libelle statt Linie
+    const tx = Math.asin(Math.max(-1, Math.min(1, grav.x / g))) * 180 / Math.PI;
+    const ty = Math.asin(Math.max(-1, Math.min(1, grav.y / g))) * 180 / Math.PI;
+    const dev = Math.hypot(tx, ty);
+    tilt = { flat: true, tx, ty, ok: dev < (wasOk ? 2 : 1.2) };
+  } else {
+    const roll = Math.atan2(-grav.x, grav.y) * 180 / Math.PI;
+    const dev = roll - Math.round(roll / 90) * 90;
+    tilt = { flat: false, roll: dev, ok: Math.abs(dev) < (wasOk ? 1.5 : 0.8) };
   }
+  if (tilt.ok && !wasOk && cam.video?.isConnected) haptic(); // einrasten wie in der iPhone-Kamera
+  wasOk = tilt.ok;
   drawLevel();
+}
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+  motionSeen = true; onGravity(g.x, g.y, g.z);
+}
+function onOrient(e) {
+  if (motionSeen || e.beta == null) return; // nur Ersatz, falls es keine Bewegungsdaten gibt
+  const b = e.beta * Math.PI / 180, gm = (e.gamma || 0) * Math.PI / 180;
+  onGravity(-Math.sin(gm) * Math.cos(b), Math.sin(b), Math.cos(gm) * Math.cos(b));
 }
 let levelRaf = 0;
 function drawLevel() {
   if (levelRaf) return;
   levelRaf = requestAnimationFrame(() => {
     levelRaf = 0;
-    const l = $('.level'); if (!l) return;
-    l.style.display = settings.level && !tilt.flat ? '' : 'none';
-    l.querySelector('.bar').style.transform = `rotate(${-tilt.roll}deg)`;
-    l.classList.toggle('ok', tilt.ok);
+    const l = $('.level'), bu = $('.bubble'); if (!l || !bu) return;
+    const show = settings.level && grav;
+    l.style.display = show && !tilt.flat ? '' : 'none';
+    bu.style.display = show && tilt.flat ? '' : 'none';
+    if (!tilt.flat) { l.querySelector('.bar').style.transform = `rotate(${-tilt.roll}deg)`; l.classList.toggle('ok', tilt.ok); }
+    else {
+      const k = 2.2, cl = (v) => Math.max(-28, Math.min(28, v * k));
+      bu.querySelector('i').style.transform = `translate(${cl(-tilt.tx)}px, ${cl(tilt.ty)}px)`;
+      bu.classList.toggle('ok', tilt.ok);
+    }
   });
 }
-let orientAsked = false;
-async function askOrientation() {
-  if (orientAsked) return; orientAsked = true;
+let sensorsAsked = false;
+async function askSensors() {
+  if (sensorsAsked) return; sensorsAsked = true;
+  // iOS: Erlaubnis nur direkt nach einem echten Tippen (click/touchend)
+  try { if (typeof DeviceMotionEvent?.requestPermission === 'function') await DeviceMotionEvent.requestPermission(); } catch {}
   try { if (typeof DeviceOrientationEvent?.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch {}
+  addEventListener('devicemotion', onMotion);
   addEventListener('deviceorientation', onOrient);
 }
-if (typeof DeviceOrientationEvent?.requestPermission !== 'function') { orientAsked = true; addEventListener('deviceorientation', onOrient); }
-addEventListener('pointerdown', () => askOrientation(), { once: false, passive: true });
+const needsAsk = typeof DeviceMotionEvent?.requestPermission === 'function' || typeof DeviceOrientationEvent?.requestPermission === 'function';
+if (!needsAsk) askSensors();
+else { addEventListener('click', askSensors, { capture: true }); addEventListener('touchend', askSensors, { capture: true, passive: true }); }
 
 /* ================= Ansicht: Kamera ================= */
 let hintText = '';
@@ -205,7 +255,7 @@ async function viewCamera() {
     <div class="vf-wrap"><div class="vf">
       <video playsinline muted autoplay></video>
       <div class="ov grid" ${settings.grid ? '' : 'hidden'}><i></i><i></i><i></i><i></i></div>
-      <div class="ov"><div class="level"><b class="ref"></b><b class="ref2"></b><div class="bar" style="position:absolute;inset:0"><b></b></div></div></div>
+      <div class="ov"><div class="level" style="display:none"><b class="ref"></b><b class="ref2"></b><div class="bar" style="position:absolute;inset:0"><b></b></div></div><div class="bubble" style="display:none"><i></i></div></div>
       <div class="ov fx"></div>
     </div></div>
     <div class="cam-hint"></div>
@@ -241,7 +291,7 @@ async function viewCamera() {
     if (t.dataset.torch != null) return toggleTorch(t);
     if (t.dataset.flip != null) { haptic(); cancelScan(); setSetting('facing', settings.facing === 'user' ? 'environment' : 'user'); cam.lens = 'wide'; return route(); }
     if (t.dataset.zoom) { haptic(); return pickZoom(+t.dataset.zoom); }
-    if (t.dataset.spark != null) { haptic(); askOrientation(); return cam.scan && cam.scan.phase !== 'done' ? cancelScan(true) : startScan(); }
+    if (t.dataset.spark != null) { haptic(); askSensors(); return cam.scan && cam.scan.phase !== 'done' ? cancelScan(true) : startScan(); }
     if (t.dataset.shoot != null) return shoot();
   };
   // Zwei-Finger-Zoom
@@ -345,7 +395,7 @@ async function startScan() {
     if (n === 2) {
       snap = grab(720);
       cam.scan.snap = snap;
-      findShot(snap, { apiKey: settings.apiKey.trim(), aspect: snap.width / snap.height })
+      findShot(snap, { apiKey: settings.apiKey.trim() || BUILTIN_KEY, aspect: snap.width / snap.height })
         .then((r) => { result = r; }, (e) => { failed = e; });
     }
     haptic();
@@ -422,12 +472,34 @@ async function guide(id, snap, result) {
 }
 
 /* ================= Foto aufnehmen ================= */
+/** Foto in voller Auflösung. Beim Reinzoomen nimmt sie den echten Kamera-Zoom (Tele-Linse), wenn der Browser ihn anbietet. */
+async function captureFull() {
+  let vw = { ...cam.view }, restore = null;
+  try {
+    const caps = cam.track.getCapabilities?.() || {}, st = cam.track.getSettings?.() || {};
+    if (caps.zoom && st.zoom && vw.z > 1.1) {
+      const target = Math.min(caps.zoom.max, st.zoom * vw.z), zH = target / st.zoom;
+      if (zH > 1.1) {
+        cam.video.style.opacity = '0';
+        await cam.track.applyConstraints({ advanced: [{ zoom: target }] });
+        restore = st.zoom;
+        await sleep(450); // Linse umschalten + Belichtung nachziehen
+        const z = vw.z / zH, lim = 0.5 - 0.5 / Math.max(1, z);
+        vw = { z: Math.max(1, z), ox: Math.max(-lim, Math.min(lim, vw.ox * zH)), oy: Math.max(-lim, Math.min(lim, vw.oy * zH)) };
+      }
+    }
+  } catch { restore = null; vw = { ...cam.view }; }
+  const c = grab(8192, vw);
+  if (restore != null) cam.track.applyConstraints({ advanced: [{ zoom: restore }] }).catch(() => {}).finally(() => { setTimeout(() => { if (cam.video) cam.video.style.opacity = ''; }, 350); });
+  else if (cam.video) cam.video.style.opacity = '';
+  return c;
+}
 let shooting = false;
 async function shoot() {
   if (shooting || !cam.stream || !cam.video?.videoWidth) return;
   shooting = true; haptic();
   try {
-    const full = grab(4096);
+    const full = await captureFull();
     const fl = document.createElement('div'); fl.className = 'flash'; cam.vf.appendChild(fl); setTimeout(() => fl.remove(), 500);
     const scene = cam.scan?.phase === 'done' ? cam.lastScene : null;
     const dev = document.createElement('div'); dev.className = 'dev'; dev.innerHTML = `<span class="pill"><svg class="spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></svg>Foto wird entwickelt</span>`;
@@ -602,15 +674,16 @@ async function viewSettings() {
     <div class="group"><h3>Kamera</h3><div class="card">
       ${row(I.gridI, 'Raster', 'Drittel-Linien im Sucher', sw('grid'))}
       ${row(I.level, 'Wasserwaage', 'Linie in der Mitte – gelb, wenn das Handy gerade ist', sw('level'))}
+      ${(() => { const ci = JSON.parse(localStorage.getItem('helpcam.caminfo') || 'null'); return ci?.w ? row(I.info, 'Kamera-Auflösung', `${ci.w} × ${ci.h} (${(ci.w * ci.h / 1e6).toFixed(1).replace('.', ',')} MP)${ci.maxW > ci.w ? ` · max. ${ci.maxW} × ${ci.maxH}` : ''}${ci.zoom ? ` · echter Zoom bis ${Math.round(ci.zoom[1] * 10) / 10}×` : ' · nur digitaler Zoom'}`) : ''; })()}
       ${row(I.cam, 'Seitenverhältnis', '', '')}
       <div class="seg" data-seg="ratio">${Object.keys(RATIOS).map((r) => `<button class="${settings.ratio === r ? 'on' : ''}" data-v="${r}">${r}</button>`).join('')}</div>
     </div></div>
 
     <div class="group"><h3>Motivsuche</h3><div class="card">
       ${row(I.auto, 'Automatisch auslösen', 'Sobald das Bild eingerahmt ist, macht HelpCam das Foto', sw('autoShoot'))}
-      ${row(I.ai, 'KI-Motivsuche (Claude)', settings.apiKey ? '<span style="color:var(--ok)">● aktiv</span> – Claude erkennt dein Motiv' : 'Optional – ohne Key sucht die eingebaute App-Suche', '')}
-      <input class="field" type="password" autocomplete="off" placeholder="Anthropic-API-Key (sk-ant-…)" value="${esc(settings.apiKey)}" data-key>
-    </div><div class="foot">Der Key bleibt nur auf diesem Handy. Mit Key wird beim Scannen ein kleines Bild an Claude geschickt. Ohne Key läuft alles offline auf dem Gerät.</div></div>
+      ${row(I.ai, 'KI-Motivsuche (Claude)', settings.apiKey ? '<span style="color:var(--ok)">● aktiv</span> – mit deinem eigenen Key' : BUILTIN_KEY ? '<span style="color:var(--ok)">● aktiv</span> – schon eingebaut, nichts zu tun' : 'Optional – ohne Key sucht die eingebaute App-Suche', '')}
+      <input class="field" type="password" autocomplete="off" placeholder="${BUILTIN_KEY ? 'Eigener Key (optional, sonst eingebauter)' : 'Anthropic-API-Key (sk-ant-…)'}" value="${esc(settings.apiKey)}" data-key>
+    </div><div class="foot">Mit KI wird beim Scannen ein kleines Bild an Claude geschickt. Ohne KI läuft alles offline auf dem Gerät.</div></div>
 
     <div class="group"><h3>Allgemein</h3><div class="card">
       ${row(I.haptic, 'Haptisches Feedback', 'Leichtes Tippen beim Bedienen (iPhone ab iOS 18)', sw('haptics'))}

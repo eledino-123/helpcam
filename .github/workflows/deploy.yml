@@ -28,6 +28,17 @@ jobs:
           # Jede Veröffentlichung bekommt eine neue Service-Worker-Version → iPhone lädt Updates
           sed -i "s/const VERSION = 'v1'/const VERSION = '${GITHUB_SHA::8}'/" _site/sw.js
 
+      - name: KI-Key einsetzen (falls als Secret hinterlegt)
+        env:
+          KEY: ${{ secrets.HELPCAM_ANTHROPIC_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            printf "export const BUILTIN_KEY = '%s';\n" "$KEY" > _site/js/config.js
+            echo "KI-Key eingesetzt"
+          else
+            echo "::notice::Kein Secret HELPCAM_ANTHROPIC_KEY – App nutzt die eingebaute Motivsuche."
+          fi
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

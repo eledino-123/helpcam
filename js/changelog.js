@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: 2,
+    date: '2026-12-15',
+    title: 'Wasserwaage & schärfere Fotos',
+    items: [
+      ['level', 'Wasserwaage repariert', 'Sie nutzt jetzt direkt den Bewegungssensor: ruhig, genau und mit kurzem Tippen, wenn das Handy gerade ist. Am iPhone fragt sie beim ersten Tippen nach „Bewegung & Ausrichtung“ – bitte erlauben.'],
+      ['level', 'Libelle für oben & unten', 'Fotografierst du nach oben in den Himmel oder von oben aufs Essen, erscheint ein Kreis mit Punkt. Gelb = perfekt.'],
+      ['camera', 'Höchste Auflösung', 'HelpCam holt sich die höchste Auflösung, die dein Handy im Browser hergibt, und nutzt beim Reinzoomen – wo möglich – den echten Kamera-Zoom statt eines Ausschnitts. Unter Einstellungen siehst du die Auflösung.'],
+      ['ai', 'KI schon eingebaut', 'Die Motivsuche mit Claude kann jetzt direkt eingebaut sein – ganz ohne Key eintippen.'],
+    ],
+  },
+  {
     version: 1,
     date: '2026-12-15',
     title: 'Der erste Prototyp',

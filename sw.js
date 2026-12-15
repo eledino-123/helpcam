@@ -5,7 +5,7 @@ const SHELL = `shell-${VERSION}`;
 const ASSETS = 'assets-v1'; // große, unveränderliche Dateien (KI-Modell, WebAssembly)
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/scout.js', 'js/tracker.js', 'js/editor.js', 'js/store.js', 'js/changelog.js',
+  'js/app.js', 'js/scout.js', 'js/tracker.js', 'js/editor.js', 'js/store.js', 'js/changelog.js', 'js/config.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 

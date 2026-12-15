@@ -64,6 +64,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .level.ok b { background: var(--accent); }
 .level .tick { position: absolute; left: 50%; top: -4px; width: 2px; height: 8px; margin-left: -1px; background: inherit; }
 
+.bubble { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.75); }
+.bubble i { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; transition: background .2s; }
+.bubble.ok { border-color: var(--accent); }
+.bubble.ok i { background: var(--accent); }
 .target { position: absolute; border: 2.5px solid var(--accent); border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.15), 0 0 24px rgba(255,214,10,.25); transition: opacity .3s, border-color .3s; will-change: left, top, width, height; }
 .target::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30%; height: 0; border-top: 1.5px solid rgba(255,214,10,.85); transform: translateX(-50%); }
 .target.lost { opacity: .45; border-style: dashed; }
